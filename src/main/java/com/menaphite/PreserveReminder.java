@@ -253,7 +253,9 @@ final class PreserveReminder
 			if (skill == Skill.OVERALL || skill == Skill.HITPOINTS || skill == Skill.PRAYER) { continue; }
 			boolean combat = skill == Skill.ATTACK || skill == Skill.STRENGTH || skill == Skill.DEFENCE
 				|| skill == Skill.RANGED || skill == Skill.MAGIC;
-			if ((combat ? config.preserveCombat() : config.preserveNonCombat())
+			boolean enabled = skill == Skill.DEFENCE ? config.preserveDefence()
+				: combat ? config.preserveCombat() : config.preserveNonCombat();
+			if (enabled
 				&& client.getBoostedSkillLevel(skill) - client.getRealSkillLevel(skill) >= minimum
 				&& (!combat || !divineProtected(skill))) { return true; }
 		}

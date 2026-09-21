@@ -646,6 +646,56 @@ public class PreserveReminderTest
 		return new long[]{min, max, sum, count};
 	}
 
+	@Test
+	public void defenceIsOptInAndIndependentOfCombatToggle()
+	{
+		assertFalse(config.preserveDefence());
+		when(client.getRealSkillLevel(Skill.DEFENCE)).thenReturn(70);
+		when(client.getBoostedSkillLevel(Skill.DEFENCE)).thenReturn(80);
+		reminder.tick(plugin, Integer.MAX_VALUE);
+		verifyNoInteractions(boxes);
+		doReturn(false).when(config).preserveCombat();
+		doReturn(true).when(config).preserveDefence();
+		reminder.tick(plugin, Integer.MAX_VALUE);
+		verify(overhead).showPreserve();
+		doReturn(false).when(config).preserveDefence();
+		reminder.tick(plugin, Integer.MAX_VALUE);
+		verify(boxes).removeInfoBox(any());
+		when(client.isPrayerActive(Prayer.PRESERVE)).thenReturn(true);
+		reminder.tick(plugin, Integer.MAX_VALUE);
+		verify(overhead, never()).showPreserveOff(); // Defence still benefits even when its prompts are disabled.
+	}
+
+	@Test
+	public void otherCombatBoostsStillPromptWithDefenceDisabled()
+	{
+		for (Skill skill : new Skill[]{Skill.ATTACK, Skill.STRENGTH, Skill.RANGED, Skill.MAGIC})
+		{
+			reminder.reset();
+			clearInvocations(overhead);
+			when(client.getRealSkillLevel(skill)).thenReturn(70);
+			when(client.getBoostedSkillLevel(skill)).thenReturn(80);
+			reminder.tick(plugin, Integer.MAX_VALUE);
+			verify(overhead).showPreserve();
+			when(client.getBoostedSkillLevel(skill)).thenReturn(70);
+		}
+	}
+
+	@Test
+	public void disabledDefenceDoesNotPullMenaphitePlanningEarlier() throws Exception
+	{
+		learnCycle();
+		when(client.getRealSkillLevel(Skill.DEFENCE)).thenReturn(70);
+		when(client.getBoostedSkillLevel(Skill.DEFENCE)).thenReturn(80);
+		reminder.tick(plugin, 483);
+		Field field = PreserveReminder.class.getDeclaredField("plan");
+		field.setAccessible(true);
+		assertNull(field.get(reminder)); // No regular boost eligible for early planning.
+		doReturn(true).when(config).preserveDefence();
+		reminder.tick(plugin, 483);
+		assertNotNull(field.get(reminder));
+	}
+
 	private void learnCycle()
 	{
 		reminder.onStatChanged(new StatChanged(Skill.STRENGTH, 0, 70, 80));

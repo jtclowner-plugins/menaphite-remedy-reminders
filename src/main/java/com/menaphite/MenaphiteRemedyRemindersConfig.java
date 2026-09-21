@@ -92,9 +92,9 @@ public interface MenaphiteRemedyRemindersConfig extends Config
 		section = MISC, position = 0)
 	default boolean heartOnlyWhenBanked() { return true; }
 
-	@ConfigItem(keyName = "promptPreserve", name = "Preempt menaphite'd boosts",
+	@ConfigItem(keyName = "promptPreserve", name = "Time Preserve for Menaphite",
 		description = "If Menaphite reminders are enabled and a remedy is in your inventory, predicts an optimal time to activate Preserve",
-		section = PRESERVE, position = 9)
+		section = PRESERVE, position = 10)
 	default boolean promptPreserve() { return true; }
 	@ConfigItem(keyName = "preserveNotification", name = "Send notification", description = "Send a RuneLite Preserve notification", section = PRESERVE, position = 1)
 	default boolean preserveNotification() { return false; }
@@ -117,9 +117,12 @@ public interface MenaphiteRemedyRemindersConfig extends Config
 		section = PRESERVE, position = 6)
 	default int minimumPreserveBoost() { return 10; }
 
-	@ConfigItem(keyName = "preserveCombat", name = "Prompt to preserve combat stats", description = "Prompt when a regularly-decaying combat boost is detected", section = PRESERVE, position = 7)
+	@ConfigItem(keyName = "preserveCombat", name = "Preserve combat boosts", description = "Prompt for regularly-decaying Attack, Strength, Ranged and Magic boosts", section = PRESERVE, position = 7)
 	default boolean preserveCombat() { return true; }
 
-	@ConfigItem(keyName = "preserveNonCombat", name = "Prompt to preserve non-combat stats", description = "Prompt when a regularly-decaying non-combat boost is detected", section = PRESERVE, position = 8)
+	@ConfigItem(keyName = "preserveDefence", name = "Preserve defence boosts", description = "Prompt for regularly-decaying Defence boosts, independently of combat boosts. Does not affect Preserve-off warnings or planned Menaphite/salts timing.", section = PRESERVE, position = 8)
+	default boolean preserveDefence() { return false; }
+
+	@ConfigItem(keyName = "preserveNonCombat", name = "Preserve skilling boosts", description = "Prompt when a regularly-decaying non-combat boost is detected", section = PRESERVE, position = 9)
 	default boolean preserveNonCombat() { return false; }
 }
