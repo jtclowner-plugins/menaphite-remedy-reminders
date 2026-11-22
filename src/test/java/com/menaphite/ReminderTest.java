@@ -141,6 +141,43 @@ public class ReminderTest
 	}
 
 	@Test
+	public void repeatsUnactionedOverheadAtReactionIntervalUntilRenewal() throws Exception
+	{
+		Client client = mock(Client.class);
+		Notifier notifier = mock(Notifier.class);
+		ReminderOverhead overhead = mock(ReminderOverhead.class);
+		MenaphiteRemedyRemindersConfig config = spy(new MenaphiteRemedyRemindersConfig() {});
+		doReturn(false).when(config).showInfobox();
+		doReturn(true).when(config).sendNotification();
+		MenaphiteRemedyRemindersPlugin plugin = createPlugin(client, notifier, config, overhead);
+		Field field = plugin.getClass().getDeclaredField("preserveReminder");
+		field.setAccessible(true);
+		when(((PreserveReminder) field.get(plugin)).canSipEarly(anyInt(), anyInt())).thenReturn(true);
+		ItemContainer inventory = mock(ItemContainer.class);
+		when(inventory.contains(ItemID._4DOSESTATRENEWAL)).thenReturn(true);
+		when(client.getItemContainer(InventoryID.INV)).thenReturn(inventory);
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		when(client.getVarbitValue(Effect.DIVINE_RANGING.varbit)).thenReturn(100);
+		when(client.getRealSkillLevel(Skill.RANGED)).thenReturn(99);
+		when(client.getBoostedSkillLevel(Skill.RANGED)).thenReturn(112);
+		plugin.startUp();
+		for (int tick = 0; tick <= 40; tick++)
+		{
+			when(client.getTickCount()).thenReturn(tick);
+			if (tick == 20)
+			{
+				when(client.getVarbitValue(VarbitID.STATRENEWAL_POTION_TIMER)).thenReturn(20);
+				net.runelite.api.events.VarbitChanged sip = new net.runelite.api.events.VarbitChanged();
+				sip.setVarbitId(VarbitID.STATRENEWAL_POTION_TIMER);
+				plugin.onVarbitChanged(sip);
+			}
+			plugin.onGameTick(new GameTick());
+			verify(overhead, times(tick < 17 ? 1 : 2)).show();
+		}
+		verify(notifier).notify(contains("Divine ranging"));
+	}
+
+	@Test
 	public void enablingNotificationsDuringSipWindowDeliversOnce() throws Exception
 	{
 		Client client = mock(Client.class);

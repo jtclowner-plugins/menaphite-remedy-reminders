@@ -48,6 +48,7 @@ public class MenaphiteRemedyRemindersPlugin extends Plugin
 	private final Map<Effect, ReminderInfoBox> infoBoxes = new EnumMap<>(Effect.class);
 	private volatile boolean running;
 	private boolean needsSync;
+	private int lastSipOverheadTick = -1;
 	private boolean restoreDecayOnSync;
 	@Provides
 	MenaphiteRemedyRemindersConfig provideConfig(ConfigManager manager)
@@ -77,8 +78,7 @@ public class MenaphiteRemedyRemindersPlugin extends Plugin
 		running = false;
 		preserveReminder.reset();
 		overlayManager.remove(overhead);
-		overhead.clear();
-		clearInfoBoxes();
+		clearOutputs();
 		timers.clear();
 		needsSync = true;
 	}
@@ -172,8 +172,7 @@ public class MenaphiteRemedyRemindersPlugin extends Plugin
 		{
 			boolean applicable = isApplicable(effect);
 			int remaining = timers.remaining(effect);
-			boolean ready = applicable && (timers.reminded(effect)
-				|| remaining <= threshold + 1 || preserveReminder.canSipEarly(remaining, threshold));
+			boolean ready = applicable && (remaining <= threshold + 1 || preserveReminder.canSipEarly(remaining, threshold));
 			sipWindow |= ready;
 			if (mayNotify && ready && timers.remind(effect, remaining))
 			{
@@ -182,9 +181,8 @@ public class MenaphiteRemedyRemindersPlugin extends Plugin
 					notifier.notify("Sip Menaphite remedy! " + effect.displayName + " expires in about "
 						+ ReminderTimers.secondsRemaining(remaining) + "s");
 				}
-				if (config.showOverhead()) { overhead.show(); }
 			}
-			boolean visible = applicable && timers.reminded(effect);
+			boolean visible = ready && timers.reminded(effect);
 			anyVisibleReminder |= visible;
 			if (visible && config.showInfobox())
 			{
@@ -200,7 +198,20 @@ public class MenaphiteRemedyRemindersPlugin extends Plugin
 			}
 			else { removeInfoBox(effect); }
 		}
-		if (!config.showOverhead() || !anyVisibleReminder) { overhead.clear(); }
+		if (!config.showOverhead() || !anyVisibleReminder)
+		{
+			lastSipOverheadTick = -1;
+			overhead.clear();
+		}
+		else if (mayNotify)
+		{
+			int now = client.getTickCount();
+			if (lastSipOverheadTick < 0 || now - lastSipOverheadTick >= threshold)
+			{
+				overhead.show();
+				lastSipOverheadTick = now;
+			}
+		}
 		return sipWindow;
 	}
 
@@ -282,6 +293,7 @@ public class MenaphiteRemedyRemindersPlugin extends Plugin
 
 	private void clearOutputs()
 	{
+		lastSipOverheadTick = -1;
 		clearInfoBoxes();
 		overhead.clear();
 	}

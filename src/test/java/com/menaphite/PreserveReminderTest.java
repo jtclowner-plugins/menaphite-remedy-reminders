@@ -265,7 +265,7 @@ public class PreserveReminderTest
 			if (tick < 150) { verify(overhead, never()).showPreserveOff(); }
 		}
 		verify(notifier).notify(contains("Sip Menaphite remedy! Saturated heart"));
-		verify(overhead).show();
+		verify(overhead, atLeastOnce()).show();
 		verify(boxes).addInfoBox(any(ReminderInfoBox.class));
 		plugin.shutDown();
 	}
@@ -658,7 +658,7 @@ public class PreserveReminderTest
 					clearInvocations(overhead);
 					plugin.startUp();
 					plugin.onGameTick(new GameTick());
-					verify(overhead, times(Integer.bitCount(strong & protectedSkills))).show();
+					verify(overhead, times((strong & protectedSkills) == 0 ? 0 : 1)).show();
 					verify(overhead, times((strong & ~protectedSkills) == 0 ? 0 : 1)).showPreserve();
 					plugin.shutDown();
 				}

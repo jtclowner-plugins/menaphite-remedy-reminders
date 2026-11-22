@@ -62,7 +62,11 @@ final class ReminderOverhead extends Overlay
 		graphics.setFont(FontManager.getRunescapeBoldFont());
 		try
 		{
-			if (menaphite) { draw(graphics, player, config.overheadMessage(), config.overheadColour(), 40); }
+			if (menaphite)
+			{
+				String message = config.overheadMessage().trim();
+				draw(graphics, player, message.isEmpty() ? "Sip Menaphite remedy!" : message, config.overheadColour(), 40);
+			}
 			if (preserve)
 			{
 				draw(graphics, player, preserveText, config.preserveColour(), menaphite ? 65 : 40);
