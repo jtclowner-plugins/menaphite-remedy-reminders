@@ -41,6 +41,7 @@ public class PreserveReminderTest
 	@Before
 	public void setup() throws Exception
 	{
+		doReturn(5).when(config).remindSeconds(); // Five-second reaction window for these timing fixtures.
 		doReturn(10).when(config).minimumStrength();
 		doReturn(10).when(config).minimumDefence();
 		SpriteManager sprites = mock(SpriteManager.class);
@@ -85,10 +86,10 @@ public class PreserveReminderTest
 		verifyNoInteractions(boxes);
 		CombatDecayCycle cycle = new CombatDecayCycle();
 		cycle.observe(0);
-		PreservePlan plan = PreservePlan.align(cycle, 0, 133);
+		PreservePlan plan = PreservePlan.align(cycle, 0, 133, false, 9, 9);
 		assertNotNull(plan);
 		ArgumentCaptor<PreserveInfoBox> capture = ArgumentCaptor.forClass(PreserveInfoBox.class);
-		for (int tick = 0; tick <= plan.enable + 14; tick++)
+		for (int tick = 0; tick <= plan.deadline; tick++)
 		{
 			when(client.getTickCount()).thenReturn(tick);
 			reminder.tick(plugin, 133);
@@ -99,7 +100,7 @@ public class PreserveReminderTest
 		assertEquals("", capture.getValue().getText()); // Two-line instruction is drawn onto the sprite.
 		assertFalse(capture.getValue().getTooltip().contains("leave it on"));
 		when(client.isPrayerActive(Prayer.PRESERVE)).thenReturn(true);
-		for (int tick = plan.enable + 15; tick <= 150; tick++)
+		for (int tick = plan.deadline + 1; tick <= 150; tick++)
 		{
 			when(client.getTickCount()).thenReturn(tick);
 			reminder.tick(plugin, 133);
@@ -137,7 +138,7 @@ public class PreserveReminderTest
 		learnCycle();
 		CombatDecayCycle cycle = new CombatDecayCycle();
 		cycle.observe(0);
-		PreservePlan plan = PreservePlan.align(cycle, 0, 133);
+		PreservePlan plan = PreservePlan.align(cycle, 0, 133, false, 9, 9);
 		assertNotNull(plan);
 		reminder.tick(plugin, 133);
 		when(client.getTickCount()).thenReturn(plan.enable);
@@ -187,6 +188,34 @@ public class PreserveReminderTest
 	}
 
 	@Test
+	public void unknownCyclePromptsForOrdinaryStrengthBeforeDivineRangingSip() throws Exception
+	{
+		wirePlugin();
+		doReturn(18).when(config).minimumStrength();
+		ItemContainer inventory = mock(ItemContainer.class);
+		when(inventory.contains(ItemID._4DOSESTATRENEWAL)).thenReturn(true);
+		when(client.getItemContainer(InventoryID.INV)).thenReturn(inventory);
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		when(client.getVarbitValue(VarbitID.DIVINERANGE_POTION_TIME)).thenReturn(30);
+		when(client.getRealSkillLevel(Skill.RANGED)).thenReturn(99);
+		when(client.getBoostedSkillLevel(Skill.RANGED)).thenReturn(111);
+		when(client.getRealSkillLevel(Skill.STRENGTH)).thenReturn(99);
+		when(client.getBoostedSkillLevel(Skill.STRENGTH)).thenReturn(117);
+		plugin.startUp();
+		plugin.onGameTick(new GameTick());
+		verify(overhead).showPreserve();
+		when(client.isPrayerActive(Prayer.PRESERVE)).thenReturn(true);
+		for (int tick = 1; tick <= 20; tick++)
+		{
+			verify(overhead, never()).show();
+			when(client.getTickCount()).thenReturn(tick);
+			plugin.onGameTick(new GameTick());
+		}
+		verify(overhead).show();
+		plugin.shutDown();
+	}
+
+	@Test
 	public void mixedBoostUsesTheEarlyPlanInsteadOfAnImmediateRegularPrompt()
 	{
 		learnCycle();
@@ -194,7 +223,7 @@ public class PreserveReminderTest
 		when(client.getRealSkillLevel(Skill.STRENGTH)).thenReturn(70);
 		CombatDecayCycle cycle = new CombatDecayCycle();
 		cycle.observe(0);
-		PreservePlan plan = PreservePlan.align(cycle, 0, 483, true);
+		PreservePlan plan = PreservePlan.align(cycle, 0, 483, true, 9, 9);
 		assertNotNull(plan);
 		assertTrue(plan.enable < 333); // Can act before the final 90 seconds.
 		for (int tick = 0; tick <= plan.enable; tick++)
@@ -207,7 +236,7 @@ public class PreserveReminderTest
 	}
 
 	@Test
-	public void heartSipStillFiresAfterPreserveHasBeenEnabled() throws Exception
+	public void heartSipFiresEarlyWhenDecayIsBeyondExpiry() throws Exception
 	{
 		doReturn(true).when(config).saturatedHeart();
 		doReturn(true).when(config).sendNotification();
@@ -224,19 +253,18 @@ public class PreserveReminderTest
 		learnCycle();
 		CombatDecayCycle cycle = new CombatDecayCycle();
 		cycle.observe(0);
-		PreservePlan plan = PreservePlan.align(cycle, 0, 133);
+		PreservePlan plan = PreservePlan.align(cycle, 0, 140, false, 9, 9);
 		assertNotNull(plan);
 		plugin.startUp();
 		for (int tick = 0; tick <= 150; tick++)
 		{
 			when(client.getTickCount()).thenReturn(tick);
-			when(client.isPrayerActive(Prayer.PRESERVE)).thenReturn(tick > plan.enable + 5);
+			when(client.isPrayerActive(Prayer.PRESERVE)).thenReturn(tick >= plan.deadline);
 			plugin.onGameTick(new GameTick());
+			if (tick < plan.deadline) { verify(overhead, never()).show(); }
 			if (tick < 150) { verify(overhead, never()).showPreserveOff(); }
 		}
-		verify(notifier).notify(contains("Enable Preserve"));
 		verify(notifier).notify(contains("Sip Menaphite remedy! Saturated heart"));
-		verify(overhead).showPreserve();
 		verify(overhead).show();
 		verify(boxes).addInfoBox(any(ReminderInfoBox.class));
 		plugin.shutDown();
@@ -306,6 +334,7 @@ public class PreserveReminderTest
 
 	private void startSipWindow() throws Exception
 	{
+		doReturn(10).when(config).remindSeconds();
 		wirePlugin();
 		ItemContainer inventory = mock(ItemContainer.class);
 		when(inventory.contains(ItemID._4DOSESTATRENEWAL)).thenReturn(true);
@@ -368,7 +397,7 @@ public class PreserveReminderTest
 		CombatDecayCycle cycle = new CombatDecayCycle();
 		cycle.observe(0);
 		cycle.advance(33, false);
-		PreservePlan plan = PreservePlan.align(cycle, 33, 283, true);
+		PreservePlan plan = PreservePlan.align(cycle, 33, 283, true, 9, 0);
 		assertNotNull(plan);
 		for (int tick = 33; tick <= plan.enable; tick++)
 		{
@@ -455,7 +484,7 @@ public class PreserveReminderTest
 		learnCycle();
 		CombatDecayCycle cycle = new CombatDecayCycle();
 		cycle.observe(0);
-		PreservePlan plan = PreservePlan.align(cycle, 0, 133);
+		PreservePlan plan = PreservePlan.align(cycle, 0, 133, false, 9, 9);
 		assertNotNull(plan);
 		for (int tick = 0; tick <= plan.enable; tick++)
 		{
@@ -591,29 +620,93 @@ public class PreserveReminderTest
 	}
 
 	@Test
+	public void sipCanMoveEarlierWhenWaitingForDecayWouldLeaveTooLittleReactionTime()
+	{
+		learnCycle();
+		when(client.getTickCount()).thenReturn(80); // Next decay in 20 ticks.
+		assertFalse(reminder.canSipEarly(31, 9)); // After decay, 10 ticks remain after the prompt.
+		assertTrue(reminder.canSipEarly(30, 9));  // After decay, the latest sip would hit expiry.
+		assertFalse(reminder.canSipEarly(30, 5)); // A shorter window still fits after decay.
+		when(client.getTickCount()).thenReturn(95);
+		assertFalse(reminder.canSipEarly(12, 9)); // Can't promise nine ticks before decay.
+	}
+
+	@Test
+	public void mixedStatsDivinesAndHeartsDispatchOnlyEligiblePrompts() throws Exception
+	{
+		wirePlugin();
+		doReturn(18).when(config).minimumStrength();
+		doReturn(18).when(config).minimumDefence();
+		doReturn(true).when(config).preserveDefence();
+		doReturn(true).when(config).saturatedHeart();
+		doReturn(false).when(config).heartOnlyWhenBanked();
+		doReturn(false).when(config).showInfobox();
+		ItemContainer inventory = mock(ItemContainer.class);
+		when(inventory.contains(ItemID._4DOSESTATRENEWAL)).thenReturn(true);
+		when(client.getItemContainer(InventoryID.INV)).thenReturn(inventory);
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		Skill[] skills = {Skill.RANGED, Skill.STRENGTH, Skill.DEFENCE, Skill.MAGIC};
+		int[] boost = new int[Skill.values().length];
+		for (Skill skill : skills)
+		{
+			when(client.getRealSkillLevel(skill)).thenReturn(99);
+			when(client.getBoostedSkillLevel(skill)).thenAnswer(invocation -> 99 + boost[skill.ordinal()]);
+		}
+		java.util.Map<Integer, Integer> timers = new java.util.HashMap<>();
+		when(client.getVarbitValue(anyInt())).thenAnswer(i -> timers.getOrDefault(i.getArgument(0), 0));
+		timers.put(VarbitID.PRAYER_PRESERVE_UNLOCKED, 1);
+		int[] divine = {VarbitID.DIVINERANGE_POTION_TIME, VarbitID.DIVINESTRENGTH_POTION_TIME, VarbitID.DIVINEDEFENCE_POTION_TIME};
+		int[] minimum = {11, 18, 18, 8};
+		for (int strong = 0; strong < 16; strong++)
+		{
+			for (int protectedMask = 0; protectedMask < 8; protectedMask++)
+			{
+				for (int heart = 0; heart <= 2; heart++) // none, imbued, saturated
+				{
+					for (int i = 0; i < skills.length; i++)
+					{
+						boost[skills[i].ordinal()] = minimum[i] - ((strong & (1 << i)) == 0 ? 1 : 0);
+						if (i < 3) { timers.put(divine[i], (protectedMask & (1 << i)) == 0 ? 0 : 8); }
+					}
+					timers.put(VarbitID.IMBUED_HEART_TIMER, heart == 0 ? 0 : 1);
+					timers.put(VarbitID.SATURATED_HEART_TIME, heart == 2 ? 8 : 0);
+					int protectedSkills = protectedMask | (heart == 2 ? 8 : 0);
+					clearInvocations(overhead);
+					plugin.startUp();
+					plugin.onGameTick(new GameTick());
+					verify(overhead, times(Integer.bitCount(strong & protectedSkills))).show();
+					verify(overhead, times((strong & ~protectedSkills) == 0 ? 0 : 1)).showPreserve();
+					plugin.shutDown();
+				}
+			}
+		}
+	}
+
+	@Test
 	public void exhaustiveSipWindowsUseTheFullPlanningHorizon() throws Exception
 	{
-		assertEquals(10, config.remindSeconds());
-		for (int seconds : new int[]{6, 8, 10})
+		assertEquals(5, config.remindSeconds());
+		for (int seconds : new int[]{5, 6, 8, 10})
 		{
 			int lead = ReminderTimers.reminderTicks(seconds);
 			long[] results = sipWindowOutcomes(seconds, 150, true);
-			assertEquals(100L * 18 * lead, results[3]);
-			assertEquals(600 - lead, results[0]);
-			assertEquals(624.5 - lead, (double) results[2] / results[3], 0.0);
-			assertEquals(649 - lead, results[1]);
+			assertEquals(100L * (lead + 1) * (lead + 1), results[3]);
+			assertEquals(599 - lead, results[0]);
+			assertEquals(623.5 - lead, (double) results[2] / results[3], 0.0);
+			assertEquals(648 - lead, results[1]);
 		}
 		// Emulate the old gate by withholding planning until target - (150 - lead).
 		long[] old = sipWindowOutcomes(10, 150 - ReminderTimers.reminderTicks(10), false);
-		assertEquals(533, old[0]);
+		assertEquals(532, old[0]);
 	}
 
 	private long[] sipWindowOutcomes(int seconds, int horizon, boolean invariant) throws Exception
 	{
 		int expiry = 500;
 		int lead = ReminderTimers.reminderTicks(seconds);
-		int target = expiry - lead;
+		int target = expiry - lead - 1;
 		long min = Long.MAX_VALUE, max = Long.MIN_VALUE, sum = 0, count = 0;
+		long shortestAfterSip = Long.MAX_VALUE, longestAfterSip = 0, totalAfterSip = 0;
 		Field field = PreserveReminder.class.getDeclaredField("cycle");
 		field.setAccessible(true);
 		doReturn(seconds).when(config).remindSeconds();
@@ -635,7 +728,7 @@ public class PreserveReminderTest
 				reminder.tick(plugin, target);
 			}
 			assertTrue("No activation prompt for phase " + phase, promptedAt[0] >= 0);
-			for (int reaction = 0; reaction <= 17; reaction++)
+			for (int reaction = 0; reaction <= lead; reaction++)
 			{
 				int activation = promptedAt[0] + reaction;
 				int firstEndpoint = -1;
@@ -663,12 +756,17 @@ public class PreserveReminderTest
 					min = Math.min(min, endpoint);
 					max = Math.max(max, endpoint);
 					sum += endpoint;
+					int afterSip = endpoint - sip;
+					shortestAfterSip = Math.min(shortestAfterSip, afterSip);
+					longestAfterSip = Math.max(longestAfterSip, afterSip);
+					totalAfterSip += afterSip;
 					count++;
 				}
 			}
 		}
 		System.out.println("Sip window " + seconds + "s; horizon=" + horizon + "; outcomes=" + count
-			+ "; min/mean/max=" + min + "/" + (double) sum / count + "/" + max);
+			+ "; seconds after sip min/mean/max=" + shortestAfterSip * 0.6 + "/"
+			+ totalAfterSip * 0.6 / count + "/" + longestAfterSip * 0.6);
 		return new long[]{min, max, sum, count};
 	}
 

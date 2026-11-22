@@ -3,52 +3,58 @@ package com.menaphite;
 /** Chooses one activation, followed by leaving Preserve on. */
 final class PreservePlan
 {
-	private static final int REACTION_TICKS = 17;
+	final int reaction;
+	final int sipReaction;
 	final int target;
 	final int enable;
 	final int deadline;
 	final int remaining;
 
-	private PreservePlan(int target, int enable, int remaining)
+	private PreservePlan(int target, int enable, int remaining, int reaction, int sipReaction)
 	{
 		this.target = target;
 		this.enable = enable;
-		this.deadline = enable + REACTION_TICKS;
+		this.reaction = reaction;
+		this.sipReaction = sipReaction;
+		this.deadline = enable + reaction;
 		this.remaining = remaining;
 	}
 
-	static PreservePlan align(CombatDecayCycle cycle, int now, int target)
-	{
-		return align(cycle, now, target, false);
-	}
-
-	static PreservePlan align(CombatDecayCycle cycle, int now, int target, boolean regularBoost)
+	static PreservePlan align(CombatDecayCycle cycle, int now, int target, boolean regularBoost, int reaction, int sipReaction)
 	{
 		int delay = target - now;
-		if (!cycle.known() || delay < REACTION_TICKS || delay > 500) { return null; }
+		if (!cycle.known() || delay < reaction || delay > 500) { return null; }
 		int[] outcomes = new int[delay + 1];
 		for (int enable = 0; enable <= delay; enable++)
 		{
-			outcomes[enable] = afterSip(cycle, delay, enable);
+			outcomes[enable] = windowScore(cycle, delay, enable, sipReaction);
 		}
 		// Regular boosts also benefit from enabling now when sip timing is unchanged.
-		int best = afterSip(cycle, delay, Integer.MAX_VALUE) - (regularBoost ? 1 : 0);
+		int best = windowScore(cycle, delay, Integer.MAX_VALUE, sipReaction) - (regularBoost ? 1 : 0);
 		PreservePlan plan = null;
-		for (int enable = 0; enable + REACTION_TICKS <= delay; enable++)
+		// Finish the prayer reaction window before the sip prompt can replace it.
+		for (int enable = 0; enable + reaction < delay; enable++)
 		{
 			// Score the whole reaction window, not an unrealistically instant click.
 			int worst = 150;
-			for (int reaction = 0; reaction <= REACTION_TICKS; reaction++)
+			for (int offset = 0; offset <= reaction; offset++)
 			{
-				worst = Math.min(worst, outcomes[enable + reaction]);
+				worst = Math.min(worst, outcomes[enable + offset]);
 			}
 			if (worst > best || (!regularBoost && plan != null && worst == best))
 			{
 				best = worst;
-				plan = new PreservePlan(target, now + enable, best);
+				plan = new PreservePlan(target, now + enable, best, reaction, sipReaction);
 			}
 		}
 		return plan;
+	}
+
+	// A decay inside the sip window allows a zero-tick outcome. Otherwise
+	// the latest permitted sip has the shortest interval before decay.
+	static int windowScore(CombatDecayCycle cycle, int delay, int enable, int sipReaction)
+	{
+		return Math.max(0, afterSip(cycle, delay, enable) - sipReaction);
 	}
 
 	static int afterSip(CombatDecayCycle cycle, int delay, int enable)
@@ -67,7 +73,7 @@ final class PreservePlan
 		if (this.target != target || now > deadline) { return false; }
 		for (int activation = Math.max(now, enable); activation <= deadline; activation++)
 		{
-			if (afterSip(cycle, target - now, activation - now) < remaining) { return false; }
+			if (windowScore(cycle, target - now, activation - now, sipReaction) < remaining) { return false; }
 		}
 		return true;
 	}

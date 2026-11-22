@@ -84,6 +84,19 @@ final class PreserveReminder
 		return skill != Skill.OVERALL && skill != Skill.HITPOINTS && skill != Skill.PRAYER;
 	}
 
+	boolean canSipEarly(int remainingTicks, int reaction)
+	{
+		boolean active = client.isPrayerActive(Prayer.PRESERVE);
+		int now = client.getTickCount();
+		cycle.advance(now, active);
+		if (!cycle.known()) { return false; }
+		if (!active && plan != null && plan.target == now + remainingTicks - reaction - 1
+			&& now <= plan.deadline) { return false; }
+		int untilDecay = PreservePlan.afterSip(cycle, 0, active ? 0 : Integer.MAX_VALUE);
+		// Wait through decay if another complete sip window fits afterwards.
+		return untilDecay > reaction && untilDecay + reaction + 1 >= remainingTicks;
+	}
+
 	private boolean divineProtected(Skill skill)
 	{
 		boolean melee = skill == Skill.ATTACK || skill == Skill.STRENGTH || skill == Skill.DEFENCE;
@@ -153,7 +166,7 @@ final class PreserveReminder
 			&& !awaitingPlannedMenaphite(now, menaphiteTarget);
 		int saltsTarget = smellingSaltsEffectActive() && !hasSmellingSalts() ? smellingSaltsExpiry : Integer.MAX_VALUE;
 		int syncTarget = Math.min(menaphiteTarget, saltsTarget);
-		boolean preempt = syncTarget != Integer.MAX_VALUE && syncTarget > now;
+		boolean preempt = cycle.known() && syncTarget != Integer.MAX_VALUE && syncTarget > now;
 		if (!config.preserveEnabled() || (!regular && !preempt && !turnOff) || overloadEffectActive()
 			|| (smellingSaltsEffectActive() && hasSmellingSalts())
 			|| (!active && hasCarriedReboostingPotion())
@@ -177,13 +190,16 @@ final class PreserveReminder
 		if (preempt)
 		{
 			// A regular boost permits early activation, but never bypass the sip timing.
-			if (!cycle.known() || (!regular && (long) syncTarget - now > 150))
+			if (!regular && (long) syncTarget - now > 150)
 			{
 				cancel();
 				return;
 			}
-			if (plan != null && !plan.matches(cycle, now, syncTarget)) { plan = null; }
-			if (plan == null) { plan = PreservePlan.align(cycle, now, syncTarget, regular); }
+			int reaction = ReminderTimers.reminderTicks(config.remindSeconds());
+			int sipReaction = syncTarget == menaphiteTarget ? reaction : 0;
+			if (plan != null && (plan.reaction != reaction || plan.sipReaction != sipReaction
+				|| !plan.matches(cycle, now, syncTarget))) { plan = null; }
+			if (plan == null) { plan = PreservePlan.align(cycle, now, syncTarget, regular, reaction, sipReaction); }
 			if (plan == null || now < plan.enable)
 			{
 				clearOutputs();

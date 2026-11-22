@@ -24,8 +24,8 @@ public interface MenaphiteRemedyRemindersConfig extends Config
 	@ConfigItem(keyName = "preserveEnabled", name = "Enable reminders", description = "Requires Preserve unlocked, 55 Prayer and at least one Prayer point.", section = PRESERVE, position = 0)
 	default boolean preserveEnabled() { return true; }
 	@Range(min = 1, max = 300)
-	@ConfigItem(keyName = "remindSeconds", name = "Remind before expiry",
-		description = "Prompt to sip at least this many seconds before expiry. Preserve planning targets this prompt time.", section = MENAPHITE, position = 7)
+	@ConfigItem(keyName = "remindSeconds", name = "Reaction time (seconds)",
+		description = "Time to act after each prompt. Higher values allow slower clicks and can prompt you to sip earlier.", section = MISC, position = 2)
 	default int remindSeconds()
 	{
 		return 10;

@@ -27,6 +27,7 @@ import net.runelite.client.ui.overlay.infobox.InfoBoxManager;
 import net.runelite.client.ui.overlay.OverlayManager;
 
 @PluginDescriptor(
+	configName = "menaphiteremedyremindersplugin",
 	name = "Preserve & Menaphite Optimiser",
 	description = "Optimises Preserve and Menaphite remedy timing to maximise boost duration",
 	tags = {"preserve", "menaphite", "remedy", "divine", "potion", "boost", "heart", "saturated", "timer", "reminder", "decay", "stats"}
@@ -140,10 +141,9 @@ public class MenaphiteRemedyRemindersPlugin extends Plugin
 		int threshold = ReminderTimers.reminderTicks(config.remindSeconds());
 		for (Effect effect : Effect.values())
 		{
-			if (effect.enabled(config) && timers.applicable(effect) && effect.hasBoost(client, config)
-				&& (effect != Effect.SATURATED_HEART || canRemindForHeart()))
+			if (isApplicable(effect) && !timers.reminded(effect))
 			{
-				target = Math.min(target, client.getTickCount() + timers.remaining(effect) - threshold);
+				target = Math.min(target, client.getTickCount() + timers.remaining(effect) - threshold - 1);
 			}
 		}
 		return target;
@@ -160,7 +160,7 @@ public class MenaphiteRemedyRemindersPlugin extends Plugin
 
 	private boolean updateReminders(boolean mayNotify)
 	{
-		if (!config.menaphiteEnabled() || !hasRemedy())
+		if (!config.menaphiteEnabled() || !(config.sendNotification() || config.showInfobox() || config.showOverhead()) || !hasRemedy())
 		{
 			clearOutputs();
 			return false;
@@ -170,19 +170,21 @@ public class MenaphiteRemedyRemindersPlugin extends Plugin
 		boolean sipWindow = false;
 		for (Effect effect : Effect.values())
 		{
-			boolean applicable = effect.enabled(config) && timers.applicable(effect) && effect.hasBoost(client, config)
-				&& (effect != Effect.SATURATED_HEART || canRemindForHeart());
-			sipWindow |= applicable && timers.remaining(effect) <= threshold;
-			if (mayNotify && applicable && timers.remind(effect, threshold))
+			boolean applicable = isApplicable(effect);
+			int remaining = timers.remaining(effect);
+			boolean ready = applicable && (timers.reminded(effect)
+				|| remaining <= threshold + 1 || preserveReminder.canSipEarly(remaining, threshold));
+			sipWindow |= ready;
+			if (mayNotify && ready && timers.remind(effect, remaining))
 			{
 				if (config.sendNotification())
 				{
 					notifier.notify("Sip Menaphite remedy! " + effect.displayName + " expires in about "
-						+ config.remindSeconds() + "s");
+						+ ReminderTimers.secondsRemaining(remaining) + "s");
 				}
 				if (config.showOverhead()) { overhead.show(); }
 			}
-			boolean visible = applicable && timers.reminded(effect) && timers.remaining(effect) <= threshold;
+			boolean visible = applicable && timers.reminded(effect);
 			anyVisibleReminder |= visible;
 			if (visible && config.showInfobox())
 			{
@@ -199,7 +201,13 @@ public class MenaphiteRemedyRemindersPlugin extends Plugin
 			else { removeInfoBox(effect); }
 		}
 		if (!config.showOverhead() || !anyVisibleReminder) { overhead.clear(); }
-		return sipWindow && (config.sendNotification() || config.showInfobox() || config.showOverhead());
+		return sipWindow;
+	}
+
+	private boolean isApplicable(Effect effect)
+	{
+		return effect.enabled(config) && timers.applicable(effect) && effect.hasBoost(client, config)
+			&& (effect != Effect.SATURATED_HEART || canRemindForHeart());
 	}
 
 	private boolean canRemindForHeart()

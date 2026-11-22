@@ -45,6 +45,7 @@ public class ReminderTest
 	public void defaults()
 	{
 		MenaphiteRemedyRemindersConfig config = new MenaphiteRemedyRemindersConfig() {};
+		assertEquals(10, config.remindSeconds());
 		assertEquals(17, ReminderTimers.reminderTicks(config.remindSeconds()));
 		assertEquals("Sip Menaphite remedy!", config.overheadMessage());
 		assertEquals(new Color(80, 180, 255), config.overheadColour());
@@ -140,6 +141,31 @@ public class ReminderTest
 	}
 
 	@Test
+	public void enablingNotificationsDuringSipWindowDeliversOnce() throws Exception
+	{
+		Client client = mock(Client.class);
+		Notifier notifier = mock(Notifier.class);
+		MenaphiteRemedyRemindersConfig config = spy(new MenaphiteRemedyRemindersConfig() {});
+		doReturn(false).when(config).showOverhead();
+		doReturn(false).when(config).showInfobox();
+		ItemContainer inventory = mock(ItemContainer.class);
+		when(inventory.contains(ItemID._4DOSESTATRENEWAL)).thenReturn(true);
+		when(client.getItemContainer(InventoryID.INV)).thenReturn(inventory);
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		when(client.getVarbitValue(Effect.DIVINE_RANGING.varbit)).thenReturn(8);
+		when(client.getRealSkillLevel(Skill.RANGED)).thenReturn(99);
+		when(client.getBoostedSkillLevel(Skill.RANGED)).thenReturn(112);
+		MenaphiteRemedyRemindersPlugin plugin = createPlugin(client, notifier, config, mock(ReminderOverhead.class));
+		plugin.startUp();
+		plugin.onGameTick(new GameTick());
+		verifyNoInteractions(notifier);
+		doReturn(true).when(config).sendNotification();
+		plugin.onGameTick(new GameTick());
+		plugin.onGameTick(new GameTick());
+		verify(notifier).notify(contains("Divine ranging"));
+	}
+
+	@Test
 	public void remindersRequireADrinkableRemedyAndAcceptEveryDose() throws Exception
 	{
 		Client client = mock(Client.class);
@@ -153,7 +179,7 @@ public class ReminderTest
 		};
 		MenaphiteRemedyRemindersPlugin plugin = createPlugin(client, notifier, config, overhead);
 		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
-		when(client.getVarbitValue(Effect.DIVINE_RANGING.varbit)).thenReturn(16);
+		when(client.getVarbitValue(Effect.DIVINE_RANGING.varbit)).thenReturn(9);
 		when(client.getRealSkillLevel(Skill.RANGED)).thenReturn(99);
 		when(client.getBoostedSkillLevel(Skill.RANGED)).thenReturn(112);
 		for (int dose : new int[]{ItemID._1DOSESTATRENEWAL, ItemID._2DOSESTATRENEWAL,
@@ -169,7 +195,7 @@ public class ReminderTest
 			verifyNoInteractions(notifier);
 			when(inventory.contains(dose)).thenReturn(true);
 			plugin.onGameTick(new GameTick());
-			verify(notifier).notify("Sip Menaphite remedy! Divine ranging expires in about 10s");
+			verify(notifier).notify("Sip Menaphite remedy! Divine ranging expires in about 4s");
 			verify(overhead).show();
 			clearInvocations(overhead);
 			when(inventory.contains(dose)).thenReturn(false);
@@ -198,7 +224,7 @@ public class ReminderTest
 		});
 		MenaphiteRemedyRemindersPlugin plugin = createPlugin(client, notifier, config, overhead);
 		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
-		when(client.getVarbitValue(Effect.SATURATED_HEART.varbit)).thenReturn(16);
+		when(client.getVarbitValue(Effect.SATURATED_HEART.varbit)).thenReturn(9);
 		when(client.getRealSkillLevel(Skill.MAGIC)).thenReturn(99);
 		when(client.getBoostedSkillLevel(Skill.MAGIC)).thenReturn(112);
 		plugin.startUp();

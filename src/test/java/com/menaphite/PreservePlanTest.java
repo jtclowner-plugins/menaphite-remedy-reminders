@@ -36,7 +36,7 @@ public class PreservePlanTest
 			initial.observe(0);
 			initial.advance(age, false);
 			int target = age + 133; // Final 90 seconds, default 10-second reminder.
-			PreservePlan plan = PreservePlan.align(initial, age, target);
+			PreservePlan plan = PreservePlan.align(initial, age, target, false, 17, 0);
 			if (plan == null) { continue; }
 			assertTrue(plan.enable >= age);
 			assertEquals(17, plan.deadline - plan.enable);
@@ -66,7 +66,7 @@ public class PreservePlanTest
 		cycle.advance(33, false); // 40.2 seconds to ordinary Strength decay.
 		int target = 33 + 282 - ReminderTimers.reminderTicks(10); // Heart: about 2:49.
 		assertEquals(2, PreservePlan.afterSip(cycle, target - 33, 0));
-		PreservePlan plan = PreservePlan.align(cycle, 33, target, true);
+		PreservePlan plan = PreservePlan.align(cycle, 33, target, true, 17, 0);
 		assertNotNull(plan);
 		assertEquals(43, plan.enable - 33); // 25.8 seconds, well before the final 90 seconds.
 		assertEquals(102, plan.remaining); // 61.2 seconds after sipping, including reaction time.
@@ -84,14 +84,15 @@ public class PreservePlanTest
 				cycle.advance(age, false);
 				for (boolean regular : new boolean[]{false, true})
 				{
-					int best = referenceDecay(age, delay, Integer.MAX_VALUE) - (regular ? 1 : 0);
+					int reactionTicks = age % 2 == 0 ? 9 : 17;
+					int best = referenceWindow(age, delay, Integer.MAX_VALUE, reactionTicks) - (regular ? 1 : 0);
 					int earliest = -1;
-					for (int activation = 0; activation + 17 <= delay; activation++)
+					for (int activation = 0; activation + reactionTicks < delay; activation++)
 					{
 						int worst = 150;
-						for (int reaction = 0; reaction <= 17; reaction++)
+						for (int reaction = 0; reaction <= reactionTicks; reaction++)
 						{
-							worst = Math.min(worst, referenceDecay(age, delay, activation + reaction));
+							worst = Math.min(worst, referenceWindow(age, delay, activation + reaction, reactionTicks));
 						}
 						if (worst > best || (!regular && earliest >= 0 && worst == best))
 						{
@@ -99,7 +100,7 @@ public class PreservePlanTest
 							earliest = activation;
 						}
 					}
-					PreservePlan plan = PreservePlan.align(cycle, age, age + delay, regular);
+					PreservePlan plan = PreservePlan.align(cycle, age, age + delay, regular, reactionTicks, reactionTicks);
 					if (earliest < 0) { assertNull(plan); }
 					else
 					{
@@ -120,8 +121,8 @@ public class PreservePlanTest
 		cycle.observe(0);
 		cycle.advance(33, false);
 		int target = 298;
-		PreservePlan mixed = PreservePlan.align(cycle, 33, target, true);
-		PreservePlan timedOnly = PreservePlan.align(cycle, 33, target, false);
+		PreservePlan mixed = PreservePlan.align(cycle, 33, target, true, 17, 0);
+		PreservePlan timedOnly = PreservePlan.align(cycle, 33, target, false, 17, 0);
 		assertNotNull(mixed);
 		assertNotNull(timedOnly);
 		assertEquals(mixed.remaining, timedOnly.remaining);
@@ -131,6 +132,16 @@ public class PreservePlanTest
 	}
 
 	// With one activation left on, each full cycle is either 60 or 90 seconds.
+	private int referenceWindow(int age, int sip, int activation, int reaction)
+	{
+		int worst = 150;
+		for (int offset = 0; offset <= reaction; offset++)
+		{
+			worst = Math.min(worst, referenceDecay(age, sip + offset, activation));
+		}
+		return worst;
+	}
+
 	// Jump between boundaries instead of reusing the production tick simulator.
 	private int referenceDecay(int age, int sip, int activation)
 	{
@@ -147,9 +158,9 @@ public class PreservePlanTest
 	public void ignoresUnknownOrTooLateCycles()
 	{
 		CombatDecayCycle cycle = new CombatDecayCycle();
-		assertNull(PreservePlan.align(cycle, 0, 133));
+		assertNull(PreservePlan.align(cycle, 0, 133, false, 17, 0));
 		cycle.observe(0);
-		assertNull(PreservePlan.align(cycle, 0, 16));
-		assertNull(PreservePlan.align(cycle, 0, 501));
+		assertNull(PreservePlan.align(cycle, 0, 16, false, 17, 0));
+		assertNull(PreservePlan.align(cycle, 0, 501, false, 17, 0));
 	}
 }
