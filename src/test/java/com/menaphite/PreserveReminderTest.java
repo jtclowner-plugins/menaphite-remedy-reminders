@@ -419,32 +419,16 @@ public class PreserveReminderTest
 	}
 
 	@Test
-	public void carriedReboostingPotionsSuppressOnlyTurnOnPreserve()
+	public void unusedSaltsAndOverloadsAllowPreserve()
 	{
-		when(client.getBoostedSkillLevel(Skill.STRENGTH)).thenReturn(80);
+		ItemContainer inv = mock(ItemContainer.class);
+		when(client.getItemContainer(InventoryID.INV)).thenReturn(inv);
+		when(inv.contains(ItemID.TOA_SUPPLY_STATS_1)).thenReturn(true);
+		when(inv.contains(ItemID.RAIDS_VIAL_OVERLOAD_1)).thenReturn(true);
+		when(client.getBoostedSkillLevel(Skill.STRENGTH)).thenReturn(88);
 		when(client.getRealSkillLevel(Skill.STRENGTH)).thenReturn(70);
-		ItemContainer inventory = mock(ItemContainer.class);
-		when(client.getItemContainer(InventoryID.INV)).thenReturn(inventory);
-		for (int item : new int[]{ItemID.NZONE1DOSEOVERLOADPOTION, ItemID.NZONE2DOSEOVERLOADPOTION,
-			ItemID.NZONE3DOSEOVERLOADPOTION, ItemID.NZONE4DOSEOVERLOADPOTION,
-			ItemID.RAIDS_VIAL_OVERLOAD_WEAK_1, ItemID.RAIDS_VIAL_OVERLOAD_WEAK_2,
-			ItemID.RAIDS_VIAL_OVERLOAD_WEAK_3, ItemID.RAIDS_VIAL_OVERLOAD_WEAK_4,
-			ItemID.RAIDS_VIAL_OVERLOAD_1, ItemID.RAIDS_VIAL_OVERLOAD_2,
-			ItemID.RAIDS_VIAL_OVERLOAD_3, ItemID.RAIDS_VIAL_OVERLOAD_4,
-			ItemID.RAIDS_VIAL_OVERLOAD_STRONG_1, ItemID.RAIDS_VIAL_OVERLOAD_STRONG_2,
-			ItemID.RAIDS_VIAL_OVERLOAD_STRONG_3, ItemID.RAIDS_VIAL_OVERLOAD_STRONG_4,
-			ItemID.DEADMAN1DOSEOVERLOAD, ItemID.DEADMAN2DOSEOVERLOAD,
-			ItemID.DEADMAN3DOSEOVERLOAD, ItemID.DEADMAN4DOSEOVERLOAD,
-			ItemID.TOA_SUPPLY_STATS_1, ItemID.TOA_SUPPLY_STATS_2})
-		{
-			when(inventory.contains(item)).thenReturn(true);
-			reminder.tick(plugin, Integer.MAX_VALUE);
-			verifyNoInteractions(boxes, notifier);
-			verify(overhead, never()).showPreserve();
-			when(inventory.contains(item)).thenReturn(false);
-		}
 		reminder.tick(plugin, Integer.MAX_VALUE);
-		verify(boxes).addInfoBox(any());
+		verify(overhead).showPreserve();
 	}
 
 	@Test

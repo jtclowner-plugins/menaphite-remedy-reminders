@@ -169,7 +169,6 @@ final class PreserveReminder
 		boolean preempt = cycle.known() && syncTarget != Integer.MAX_VALUE && syncTarget > now;
 		if (!config.preserveEnabled() || (!regular && !preempt && !turnOff) || overloadEffectActive()
 			|| (smellingSaltsEffectActive() && hasSmellingSalts())
-			|| (!active && hasCarriedReboostingPotion())
 			|| client.getVarbitValue(VarbitID.PRAYER_PRESERVE_UNLOCKED) == 0
 			|| client.getRealSkillLevel(Skill.PRAYER) < 55 || client.getBoostedSkillLevel(Skill.PRAYER) <= 0)
 		{
@@ -310,23 +309,6 @@ final class PreserveReminder
 		int timer = client.getVarbitValue(VarbitID.TOA_MIDRAIDLOOT_STATS_TIMER);
 		// The salts buff bar timer advances in 25-tick units.
 		smellingSaltsExpiry = timer > 0 ? client.getTickCount() + timer * 25 : -1;
-	}
-
-	private boolean hasCarriedReboostingPotion()
-	{
-		ItemContainer inventory = client.getItemContainer(InventoryID.INV);
-		return inventory != null && containsAny(inventory,
-			ItemID.NZONE1DOSEOVERLOADPOTION, ItemID.NZONE2DOSEOVERLOADPOTION,
-			ItemID.NZONE3DOSEOVERLOADPOTION, ItemID.NZONE4DOSEOVERLOADPOTION,
-			ItemID.RAIDS_VIAL_OVERLOAD_WEAK_1, ItemID.RAIDS_VIAL_OVERLOAD_WEAK_2,
-			ItemID.RAIDS_VIAL_OVERLOAD_WEAK_3, ItemID.RAIDS_VIAL_OVERLOAD_WEAK_4,
-			ItemID.RAIDS_VIAL_OVERLOAD_1, ItemID.RAIDS_VIAL_OVERLOAD_2,
-			ItemID.RAIDS_VIAL_OVERLOAD_3, ItemID.RAIDS_VIAL_OVERLOAD_4,
-			ItemID.RAIDS_VIAL_OVERLOAD_STRONG_1, ItemID.RAIDS_VIAL_OVERLOAD_STRONG_2,
-			ItemID.RAIDS_VIAL_OVERLOAD_STRONG_3, ItemID.RAIDS_VIAL_OVERLOAD_STRONG_4,
-			ItemID.DEADMAN1DOSEOVERLOAD, ItemID.DEADMAN2DOSEOVERLOAD,
-			ItemID.DEADMAN3DOSEOVERLOAD, ItemID.DEADMAN4DOSEOVERLOAD)
-			|| hasSmellingSalts();
 	}
 
 	private boolean hasSmellingSalts()
