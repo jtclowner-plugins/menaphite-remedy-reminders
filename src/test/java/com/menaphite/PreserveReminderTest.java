@@ -41,6 +41,8 @@ public class PreserveReminderTest
 	@Before
 	public void setup() throws Exception
 	{
+		doReturn(10).when(config).minimumStrength();
+		doReturn(10).when(config).minimumDefence();
 		SpriteManager sprites = mock(SpriteManager.class);
 		when(sprites.getSprite(anyInt(), anyInt())).thenReturn(new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB));
 		for (Object[] entry : new Object[][]{{"client", client}, {"config", config},
@@ -199,6 +201,9 @@ public class PreserveReminderTest
 		when(client.getItemContainer(InventoryID.INV)).thenReturn(inventory);
 		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
 		when(client.getVarbitValue(VarbitID.SATURATED_HEART_TIME)).thenReturn(150);
+		when(client.getVarbitValue(VarbitID.IMBUED_HEART_TIMER)).thenReturn(15);
+		when(client.getRealSkillLevel(Skill.MAGIC)).thenReturn(99);
+		when(client.getBoostedSkillLevel(Skill.MAGIC)).thenReturn(112);
 		learnCycle();
 		CombatDecayCycle cycle = new CombatDecayCycle();
 		cycle.observe(0);
@@ -225,6 +230,8 @@ public class PreserveReminderTest
 	{
 		startSipWindow();
 		when(client.getVarbitValue(VarbitID.DIVINERANGE_POTION_TIME)).thenReturn(22);
+		when(client.getRealSkillLevel(Skill.RANGED)).thenReturn(99);
+		when(client.getBoostedSkillLevel(Skill.RANGED)).thenReturn(112);
 		for (int tick = 0; tick <= 22; tick++)
 		{
 			when(client.getTickCount()).thenReturn(tick);
@@ -289,6 +296,8 @@ public class PreserveReminderTest
 		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
 		when(client.isPrayerActive(Prayer.PRESERVE)).thenReturn(true);
 		when(client.getVarbitValue(VarbitID.DIVINECOMBAT_POTION_TIME)).thenReturn(17);
+		when(client.getRealSkillLevel(Skill.STRENGTH)).thenReturn(70);
+		when(client.getBoostedSkillLevel(Skill.STRENGTH)).thenReturn(80);
 		plugin.startUp();
 	}
 
@@ -674,7 +683,7 @@ public class PreserveReminderTest
 			reminder.reset();
 			clearInvocations(overhead);
 			when(client.getRealSkillLevel(skill)).thenReturn(70);
-			when(client.getBoostedSkillLevel(skill)).thenReturn(80);
+			when(client.getBoostedSkillLevel(skill)).thenReturn(88);
 			reminder.tick(plugin, Integer.MAX_VALUE);
 			verify(overhead).showPreserve();
 			when(client.getBoostedSkillLevel(skill)).thenReturn(70);
@@ -705,7 +714,7 @@ public class PreserveReminderTest
 	@Test
 	public void minimumOnlySuppressesOrdinaryOnAndClearsExistingPrompt()
 	{
-		assertEquals(10, config.minimumPreserveBoost());
+		assertEquals(5, config.minimumPreserveBoost());
 		doReturn(true).when(config).preserveNotification();
 		when(client.getRealSkillLevel(Skill.STRENGTH)).thenReturn(70);
 		when(client.getBoostedSkillLevel(Skill.STRENGTH)).thenReturn(80);
@@ -728,7 +737,7 @@ public class PreserveReminderTest
 	@Test
 	public void zeroMinimumStillRequiresAPositiveBoost()
 	{
-		doReturn(0).when(config).minimumPreserveBoost();
+		doReturn(0).when(config).minimumStrength();
 		when(client.getRealSkillLevel(Skill.STRENGTH)).thenReturn(70);
 		when(client.getBoostedSkillLevel(Skill.STRENGTH)).thenReturn(70);
 		reminder.tick(plugin, Integer.MAX_VALUE);
@@ -748,9 +757,9 @@ public class PreserveReminderTest
 		reminder.tick(plugin, Integer.MAX_VALUE);
 		verifyNoInteractions(boxes); // Non-combat disabled.
 		doReturn(true).when(config).preserveNonCombat();
-		when(client.getBoostedSkillLevel(Skill.WOODCUTTING)).thenReturn(79);
+		when(client.getBoostedSkillLevel(Skill.WOODCUTTING)).thenReturn(74);
 		reminder.tick(plugin, Integer.MAX_VALUE);
-		verifyNoInteractions(boxes); // +9 and +9 don't add up.
+		verifyNoInteractions(boxes); // Both boosts are below their respective minimums.
 		when(client.getBoostedSkillLevel(Skill.WOODCUTTING)).thenReturn(80);
 		reminder.tick(plugin, Integer.MAX_VALUE);
 		verify(overhead).showPreserve();
@@ -777,10 +786,10 @@ public class PreserveReminderTest
 		when(client.getBoostedSkillLevel(Skill.ATTACK)).thenReturn(79);
 		reminder.tick(plugin, Integer.MAX_VALUE);
 		verifyNoInteractions(boxes);
-		doReturn(9).when(config).minimumPreserveBoost();
+		doReturn(9).when(config).minimumAttack();
 		reminder.tick(plugin, Integer.MAX_VALUE);
 		verify(overhead).showPreserve();
-		doReturn(10).when(config).minimumPreserveBoost();
+		doReturn(10).when(config).minimumAttack();
 		reminder.tick(plugin, Integer.MAX_VALUE);
 		verify(boxes).removeInfoBox(any());
 	}

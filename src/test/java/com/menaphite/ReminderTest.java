@@ -8,6 +8,7 @@ import net.runelite.api.GameState;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.Player;
 import net.runelite.api.Point;
+import net.runelite.api.Skill;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
@@ -23,6 +24,23 @@ import static org.mockito.Mockito.*;
 
 public class ReminderTest
 {
+	@Test
+	public void bastionNeedsOneAffectedStatAtItsOwnMinimum()
+	{
+		Client client = mock(Client.class);
+		MenaphiteRemedyRemindersConfig config = new MenaphiteRemedyRemindersConfig() {};
+		when(client.getRealSkillLevel(Skill.RANGED)).thenReturn(99);
+		when(client.getRealSkillLevel(Skill.DEFENCE)).thenReturn(99);
+		when(client.getBoostedSkillLevel(Skill.RANGED)).thenReturn(105);
+		when(client.getBoostedSkillLevel(Skill.DEFENCE)).thenReturn(115);
+		assertFalse(Effect.DIVINE_BASTION.hasBoost(client, config));
+		when(client.getBoostedSkillLevel(Skill.DEFENCE)).thenReturn(116);
+		assertTrue(Effect.DIVINE_BASTION.hasBoost(client, config));
+		assertFalse(Effect.DIVINE_RANGING.hasBoost(client, config));
+		when(client.getBoostedSkillLevel(Skill.RANGED)).thenReturn(110);
+		assertTrue(Effect.DIVINE_RANGING.hasBoost(client, config));
+	}
+
 	@Test
 	public void defaults()
 	{
@@ -136,6 +154,8 @@ public class ReminderTest
 		MenaphiteRemedyRemindersPlugin plugin = createPlugin(client, notifier, config, overhead);
 		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
 		when(client.getVarbitValue(Effect.DIVINE_RANGING.varbit)).thenReturn(16);
+		when(client.getRealSkillLevel(Skill.RANGED)).thenReturn(99);
+		when(client.getBoostedSkillLevel(Skill.RANGED)).thenReturn(112);
 		for (int dose : new int[]{ItemID._1DOSESTATRENEWAL, ItemID._2DOSESTATRENEWAL,
 			ItemID._3DOSESTATRENEWAL, ItemID._4DOSESTATRENEWAL})
 		{
@@ -179,6 +199,8 @@ public class ReminderTest
 		MenaphiteRemedyRemindersPlugin plugin = createPlugin(client, notifier, config, overhead);
 		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
 		when(client.getVarbitValue(Effect.SATURATED_HEART.varbit)).thenReturn(16);
+		when(client.getRealSkillLevel(Skill.MAGIC)).thenReturn(99);
+		when(client.getBoostedSkillLevel(Skill.MAGIC)).thenReturn(112);
 		plugin.startUp();
 		plugin.onGameTick(new GameTick()); // Inventory unavailable.
 		when(client.getItemContainer(InventoryID.INV)).thenReturn(inventory);

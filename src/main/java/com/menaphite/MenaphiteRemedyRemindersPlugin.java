@@ -140,7 +140,7 @@ public class MenaphiteRemedyRemindersPlugin extends Plugin
 		int threshold = ReminderTimers.reminderTicks(config.remindSeconds());
 		for (Effect effect : Effect.values())
 		{
-			if (effect.enabled(config) && timers.applicable(effect)
+			if (effect.enabled(config) && timers.applicable(effect) && effect.hasBoost(client, config)
 				&& (effect != Effect.SATURATED_HEART || canRemindForHeart()))
 			{
 				target = Math.min(target, client.getTickCount() + timers.remaining(effect) - threshold);
@@ -170,7 +170,7 @@ public class MenaphiteRemedyRemindersPlugin extends Plugin
 		boolean sipWindow = false;
 		for (Effect effect : Effect.values())
 		{
-			boolean applicable = effect.enabled(config) && timers.applicable(effect)
+			boolean applicable = effect.enabled(config) && timers.applicable(effect) && effect.hasBoost(client, config)
 				&& (effect != Effect.SATURATED_HEART || canRemindForHeart());
 			sipWindow |= applicable && timers.remaining(effect) <= threshold;
 			if (mayNotify && applicable && timers.remind(effect, threshold))

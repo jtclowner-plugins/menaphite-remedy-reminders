@@ -12,16 +12,16 @@ public interface MenaphiteRemedyRemindersConfig extends Config
 {
 	String GROUP = "menaphiteRemedyReminders";
 
-	@ConfigSection(name = "Menaphite remedy reminders", description = "Drink reminders for timed boosts", position = 0)
+	@ConfigSection(name = "Menaphite reminders", description = "Sip reminders for timed boosts", position = 2)
 	String MENAPHITE = "menaphite";
 
-	@ConfigSection(name = "Preserve reminders", description = "Preserve prayer reminders", position = 1)
+	@ConfigSection(name = "Preserve reminders", description = "Prayer reminders for boosted stats", position = 0)
 	String PRESERVE = "preserve";
 
-	@ConfigItem(keyName = "menaphiteEnabled", name = "Enable Menaphite reminders", description = "Enable all Menaphite drink reminders and their Preserve preemption targets", section = MENAPHITE, position = 0)
+	@ConfigItem(keyName = "menaphiteEnabled", name = "Enable reminders", description = "Prompt to sip a Menaphite remedy", section = MENAPHITE, position = 0)
 	default boolean menaphiteEnabled() { return true; }
 
-	@ConfigItem(keyName = "preserveEnabled", name = "Enable Preserve reminders", description = "Enable Preserve prompts when the prayer is unlocked, you have level 55 Prayer and Prayer points remaining", section = PRESERVE, position = 0)
+	@ConfigItem(keyName = "preserveEnabled", name = "Enable reminders", description = "Requires Preserve unlocked, 55 Prayer and at least one Prayer point.", section = PRESERVE, position = 0)
 	default boolean preserveEnabled() { return true; }
 	@Range(min = 1, max = 300)
 	@ConfigItem(keyName = "remindSeconds", name = "Remind before expiry",
@@ -35,7 +35,7 @@ public interface MenaphiteRemedyRemindersConfig extends Config
 		description = "Send a RuneLite notification", section = MENAPHITE, position = 1)
 	default boolean sendNotification() { return false; }
 
-	@ConfigItem(keyName = "showOverhead", name = "Send overhead",
+	@ConfigItem(keyName = "showOverhead", name = "Show overhead text",
 		description = "Show a reminder above your head for five seconds", section = MENAPHITE, position = 3)
 	default boolean showOverhead() { return true; }
 
@@ -53,8 +53,13 @@ public interface MenaphiteRemedyRemindersConfig extends Config
 
 
 	@ConfigItem(keyName = "saturatedHeart", name = "Saturated heart",
-		description = "Remind before saturated heart expires", section = MENAPHITE, position = 11)
+		description = "Remind before saturated heart expires", section = MENAPHITE, position = 10)
 	default boolean saturatedHeart() { return false; }
+
+	@ConfigItem(keyName = "heartOnlyWhenBanked", name = "Heart outside inventory only",
+		description = "Skip heart reminders while carrying the saturated heart.",
+		section = MENAPHITE, position = 11)
+	default boolean heartOnlyWhenBanked() { return true; }
 
 	@ConfigItem(keyName = "divineSuperCombat", name = "Divine super combat",
 		description = "Remind before divine super combat expires", section = MENAPHITE, position = 12)
@@ -84,16 +89,11 @@ public interface MenaphiteRemedyRemindersConfig extends Config
 		description = "Remind before divine battlemage expires", section = MENAPHITE, position = 18)
 	default boolean divineBattlemage() { return true; }
 
-	@ConfigSection(name = "Misc", description = "Additional reminder conditions", position = 2)
+	@ConfigSection(name = "Misc", description = "Timing and extra options", position = 3)
 	String MISC = "misc";
 
-	@ConfigItem(keyName = "heartOnlyWhenBanked", name = "Remind for heart only when banked",
-		description = "Only display Menaphite reminders for the saturated heart when the boost is close to expiring but the heart is no longer in the inventory (e.g. wilderness use cases)",
-		section = MISC, position = 0)
-	default boolean heartOnlyWhenBanked() { return true; }
-
 	@ConfigItem(keyName = "promptPreserve", name = "Time Preserve for Menaphite",
-		description = "If Menaphite reminders are enabled and a remedy is in your inventory, predicts an optimal time to activate Preserve",
+		description = "Plan Preserve around an upcoming sip reminder.",
 		section = PRESERVE, position = 10)
 	default boolean promptPreserve() { return true; }
 	@ConfigItem(keyName = "preserveNotification", name = "Send notification", description = "Send a RuneLite Preserve notification", section = PRESERVE, position = 1)
@@ -102,7 +102,7 @@ public interface MenaphiteRemedyRemindersConfig extends Config
 	@ConfigItem(keyName = "preserveInfobox", name = "Show infobox", description = "Show a Preserve activation infobox", section = PRESERVE, position = 2)
 	default boolean preserveInfobox() { return true; }
 
-	@ConfigItem(keyName = "preserveOverhead", name = "Send overhead", description = "Show the Preserve message above your head", section = PRESERVE, position = 3)
+	@ConfigItem(keyName = "preserveOverhead", name = "Show overhead text", description = "Show the Preserve message above your head", section = PRESERVE, position = 3)
 	default boolean preserveOverhead() { return true; }
 
 	@ConfigItem(keyName = "preserveMessage", name = "Overhead message", description = "Text for the Preserve overhead reminder", section = PRESERVE, position = 4)
@@ -111,18 +111,39 @@ public interface MenaphiteRemedyRemindersConfig extends Config
 	@ConfigItem(keyName = "preserveColour", name = "Overhead colour", description = "Colour of the Preserve overhead reminder", section = PRESERVE, position = 5)
 	default Color preserveColour() { return new Color(180, 100, 255); }
 
-	@Range(min = 0, max = 100)
-	@ConfigItem(keyName = "minimumPreserveBoost", name = "Minimum boost for Preserve-on",
-		description = "Minimum levels above base in any enabled skill for ordinary Preserve-on reminders. Default: 10. 0 means no minimum. Does not affect Preserve-off or planned Menaphite/salts timing.",
-		section = PRESERVE, position = 6)
-	default int minimumPreserveBoost() { return 10; }
+	@ConfigSection(name = "Minimum boosts", description = "Levels above base for Menaphite and Preserve prompts", position = 1)
+	String MINIMUM = "minimumBoosts";
 
-	@ConfigItem(keyName = "preserveCombat", name = "Preserve combat boosts", description = "Prompt for regularly-decaying Attack, Strength, Ranged and Magic boosts", section = PRESERVE, position = 7)
+	@Range(min = 0, max = 100)
+	@ConfigItem(keyName = "minimumAttack", name = "Attack", description = "Levels above base. Set to 0 for any boost.", section = MINIMUM, position = 0)
+	default int minimumAttack() { return 17; }
+
+	@Range(min = 0, max = 100)
+	@ConfigItem(keyName = "minimumStrength", name = "Strength", description = "Levels above base. Set to 0 for any boost.", section = MINIMUM, position = 1)
+	default int minimumStrength() { return 17; }
+
+	@Range(min = 0, max = 100)
+	@ConfigItem(keyName = "minimumDefence", name = "Defence", description = "Levels above base. Set to 0 for any boost.", section = MINIMUM, position = 2)
+	default int minimumDefence() { return 17; }
+
+	@Range(min = 0, max = 100)
+	@ConfigItem(keyName = "minimumRanged", name = "Ranged", description = "Levels above base. Set to 0 for any boost.", section = MINIMUM, position = 3)
+	default int minimumRanged() { return 11; }
+
+	@Range(min = 0, max = 100)
+	@ConfigItem(keyName = "minimumMagic", name = "Magic", description = "Levels above base. Set to 0 for any boost.", section = MINIMUM, position = 4)
+	default int minimumMagic() { return 8; }
+
+	@Range(min = 0, max = 100)
+	@ConfigItem(keyName = "minimumPreserveBoost", name = "Skilling", description = "Levels above base for skilling Preserve prompts. Set to 0 for any boost.", section = MINIMUM, position = 5)
+	default int minimumPreserveBoost() { return 5; }
+
+	@ConfigItem(keyName = "preserveCombat", name = "Combat boosts", description = "Prompt for regularly-decaying Attack, Strength, Ranged and Magic boosts", section = PRESERVE, position = 7)
 	default boolean preserveCombat() { return true; }
 
-	@ConfigItem(keyName = "preserveDefence", name = "Preserve defence boosts", description = "Prompt for regularly-decaying Defence boosts, independently of combat boosts. Does not affect Preserve-off warnings or planned Menaphite/salts timing.", section = PRESERVE, position = 8)
+	@ConfigItem(keyName = "preserveDefence", name = "Defence boosts", description = "Prompt to enable Preserve for a decaying Defence boost.", section = PRESERVE, position = 8)
 	default boolean preserveDefence() { return false; }
 
-	@ConfigItem(keyName = "preserveNonCombat", name = "Preserve skilling boosts", description = "Prompt when a regularly-decaying non-combat boost is detected", section = PRESERVE, position = 9)
+	@ConfigItem(keyName = "preserveNonCombat", name = "Skilling boosts", description = "Prompt when a regularly-decaying non-combat boost is detected", section = PRESERVE, position = 9)
 	default boolean preserveNonCombat() { return false; }
 }

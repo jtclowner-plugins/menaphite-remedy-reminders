@@ -181,11 +181,6 @@ final class PreserveReminder
 		else
 		{
 			plan = null;
-			if (!hasRegularBoost(Math.max(1, config.minimumPreserveBoost())))
-			{
-				clearOutputs();
-				return;
-			}
 		}
 		if (plan != null && plan.target == menaphiteTarget) { plannedMenaphiteTarget = plan.target; }
 		showPrompt(plugin, now, false);
@@ -243,11 +238,6 @@ final class PreserveReminder
 
 	private boolean hasRegularBoost()
 	{
-		return hasRegularBoost(1);
-	}
-
-	private boolean hasRegularBoost(int minimum)
-	{
 		for (Skill skill : Skill.values())
 		{
 			if (skill == Skill.OVERALL || skill == Skill.HITPOINTS || skill == Skill.PRAYER) { continue; }
@@ -256,7 +246,7 @@ final class PreserveReminder
 			boolean enabled = skill == Skill.DEFENCE ? config.preserveDefence()
 				: combat ? config.preserveCombat() : config.preserveNonCombat();
 			if (enabled
-				&& client.getBoostedSkillLevel(skill) - client.getRealSkillLevel(skill) >= minimum
+				&& Effect.meetsMinimum(client, config, skill)
 				&& (!combat || !divineProtected(skill))) { return true; }
 		}
 		return false;
