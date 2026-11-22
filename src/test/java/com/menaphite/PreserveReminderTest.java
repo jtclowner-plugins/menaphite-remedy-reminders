@@ -527,7 +527,7 @@ public class PreserveReminderTest
 	}
 
 	@Test
-	public void convertedHeartDecayCanTeachTheCycleButProtectedHeartCannot() throws Exception
+	public void singleLevelDropTeachesTheCycleAndLargerDropKeepsIt() throws Exception
 	{
 		when(client.getVarbitValue(VarbitID.SATURATED_HEART_TIME)).thenReturn(450);
 		when(client.getVarbitValue(VarbitID.IMBUED_HEART_TIMER)).thenReturn(45);
@@ -536,10 +536,10 @@ public class PreserveReminderTest
 		CombatDecayCycle cycle = (CombatDecayCycle) field.get(reminder);
 		reminder.onStatChanged(new StatChanged(Skill.MAGIC, 0, 99, 112));
 		reminder.onStatChanged(new StatChanged(Skill.MAGIC, 0, 99, 111));
-		assertFalse(cycle.known());
-		when(client.getVarbitValue(VarbitID.STATRENEWAL_POTION_TIMER)).thenReturn(20);
-		reminder.onStatChanged(new StatChanged(Skill.MAGIC, 0, 99, 110));
 		assertTrue(cycle.known());
+		cycle.advance(10, false);
+		reminder.onStatChanged(new StatChanged(Skill.MAGIC, 0, 99, 99));
+		assertEquals(10, cycle.age);
 	}
 
 	@Test

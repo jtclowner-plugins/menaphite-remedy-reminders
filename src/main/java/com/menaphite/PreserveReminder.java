@@ -56,9 +56,9 @@ final class PreserveReminder
 			}
 			tracking = true;
 		}
-		for (Skill skill : new Skill[]{Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC})
+		for (Skill skill : Skill.values())
 		{
-			levels.put(skill, client.getBoostedSkillLevel(skill));
+			if (tracksDecay(skill)) { levels.put(skill, client.getBoostedSkillLevel(skill)); }
 		}
 		syncSmellingSaltsExpiry();
 	}
@@ -66,18 +66,21 @@ final class PreserveReminder
 	void onStatChanged(StatChanged event)
 	{
 		Skill skill = event.getSkill();
-		if (skill != Skill.ATTACK && skill != Skill.STRENGTH && skill != Skill.DEFENCE
-			&& skill != Skill.RANGED && skill != Skill.MAGIC) { return; }
+		if (!tracksDecay(skill)) { return; }
 		int current = event.getBoostedLevel();
 		Integer previous = levels.put(skill, current);
-		if (previous != null && previous == current + 1 && current >= event.getLevel()
-			&& !reboostingEffectActive() && !divineProtected(skill))
+		if (previous != null && current == previous - 1)
 		{
 			int now = client.getTickCount();
 			cycle.advance(now, client.isPrayerActive(Prayer.PRESERVE));
 			cycle.observe(now);
 			restored = false;
 		}
+	}
+
+	private static boolean tracksDecay(Skill skill)
+	{
+		return skill != Skill.OVERALL && skill != Skill.HITPOINTS && skill != Skill.PRAYER;
 	}
 
 	private boolean divineProtected(Skill skill)
@@ -263,11 +266,6 @@ final class PreserveReminder
 			}
 		}
 		return false;
-	}
-
-	private boolean reboostingEffectActive()
-	{
-		return overloadEffectActive() || smellingSaltsEffectActive();
 	}
 
 	private boolean overloadEffectActive()
