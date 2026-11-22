@@ -92,6 +92,11 @@ public interface MenaphiteRemedyRemindersConfig extends Config
 	@ConfigSection(name = "Misc", description = "Timing and extra options", position = 3)
 	String MISC = "misc";
 
+	@ConfigItem(keyName = "showBoostDecay", name = "Show boost decay timer",
+		description = "Count down to the next predicted stat decay.",
+		section = MISC, position = 1)
+	default boolean showBoostDecay() { return false; }
+
 	@ConfigItem(keyName = "promptPreserve", name = "Time Preserve for Menaphite",
 		description = "Plan Preserve around an upcoming sip reminder.",
 		section = PRESERVE, position = 10)

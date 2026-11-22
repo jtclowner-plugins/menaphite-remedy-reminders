@@ -59,6 +59,23 @@ public class PreserveReminderTest
 	}
 
 	@Test
+	public void decayBoxRequiresKnownCycleAndWorksWithPreserveRemindersOff()
+	{
+		assertFalse(config.showBoostDecay());
+		doReturn(true).when(config).showBoostDecay();
+		doReturn(false).when(config).preserveEnabled();
+		reminder.tick(plugin, Integer.MAX_VALUE);
+		verifyNoInteractions(boxes);
+		learnCycle();
+		reminder.tick(plugin, Integer.MAX_VALUE);
+		reminder.tick(plugin, Integer.MAX_VALUE);
+		verify(boxes).addInfoBox(any(BoostDecayInfoBox.class));
+		doReturn(false).when(config).showBoostDecay();
+		reminder.tick(plugin, Integer.MAX_VALUE);
+		verify(boxes).removeInfoBox(any(BoostDecayInfoBox.class));
+	}
+
+	@Test
 	public void waitsUntilFinalNinetySecondsBeforeSipTargetThenShowsOneEnablePrompt()
 	{
 		reminder.tick(plugin, 133); // Unknown cycle.

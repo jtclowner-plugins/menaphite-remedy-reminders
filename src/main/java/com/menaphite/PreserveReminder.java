@@ -34,6 +34,7 @@ final class PreserveReminder
 	private final Map<Skill, Integer> levels = new EnumMap<>(Skill.class);
 	private PreservePlan plan;
 	private PreserveInfoBox box;
+	private BoostDecayInfoBox decayBox;
 	private boolean boxTurnsOff;
 	private int smellingSaltsExpiry = -1;
 	private int plannedMenaphiteTarget = -1;
@@ -138,6 +139,14 @@ final class PreserveReminder
 		boolean active = client.isPrayerActive(Prayer.PRESERVE);
 		cycle.advance(now, active);
 		boolean regular = hasRegularBoost();
+		if (config.showBoostDecay() && cycle.known())
+		{
+			boolean add = decayBox == null;
+			if (add) { decayBox = new BoostDecayInfoBox(plugin); }
+			decayBox.update(now, PreservePlan.afterSip(cycle, 0, active ? 0 : Integer.MAX_VALUE));
+			if (add) { infoBoxManager.addInfoBox(decayBox); }
+		}
+		else { removeDecayBox(); }
 		int menaphiteTarget = config.promptPreserve() ? target : Integer.MAX_VALUE;
 		// Keep Preserve through the whole eligible sip window, including reaction time.
 		boolean turnOff = active && !hasNonDivineBoost() && !menaphiteSipWindow
@@ -324,8 +333,18 @@ final class PreserveReminder
 		if (box != null) { infoBoxManager.removeInfoBox(box); box = null; boxTurnsOff = false; }
 	}
 
+	private void removeDecayBox()
+	{
+		if (decayBox != null)
+		{
+			infoBoxManager.removeInfoBox(decayBox);
+			decayBox = null;
+		}
+	}
+
 	void reset()
 	{
+		removeDecayBox();
 		if (tracking) { configManager.unsetRSProfileConfiguration(MenaphiteRemedyRemindersConfig.GROUP, SAVED_SEGMENT); }
 		cancel();
 		cycle.reset();
