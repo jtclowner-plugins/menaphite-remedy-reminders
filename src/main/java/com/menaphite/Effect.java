@@ -49,6 +49,7 @@ enum Effect
 	{
 		for (Skill skill : skills)
 		{
+			if (skill == DEFENCE && !config.preserveDefence()) { continue; }
 			if (meetsMinimum(client, config, skill)) { return true; }
 		}
 		return false;

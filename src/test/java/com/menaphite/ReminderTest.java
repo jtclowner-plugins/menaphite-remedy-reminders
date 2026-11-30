@@ -28,13 +28,15 @@ public class ReminderTest
 	public void bastionNeedsOneAffectedStatAtItsOwnMinimum()
 	{
 		Client client = mock(Client.class);
-		MenaphiteRemedyRemindersConfig config = new MenaphiteRemedyRemindersConfig() {};
+		MenaphiteRemedyRemindersConfig config = spy(new MenaphiteRemedyRemindersConfig() {});
 		when(client.getRealSkillLevel(Skill.RANGED)).thenReturn(99);
 		when(client.getRealSkillLevel(Skill.DEFENCE)).thenReturn(99);
 		when(client.getBoostedSkillLevel(Skill.RANGED)).thenReturn(105);
 		when(client.getBoostedSkillLevel(Skill.DEFENCE)).thenReturn(115);
 		assertFalse(Effect.DIVINE_BASTION.hasBoost(client, config));
 		when(client.getBoostedSkillLevel(Skill.DEFENCE)).thenReturn(116);
+		assertFalse(Effect.DIVINE_BASTION.hasBoost(client, config));
+		doReturn(true).when(config).preserveDefence();
 		assertTrue(Effect.DIVINE_BASTION.hasBoost(client, config));
 		assertFalse(Effect.DIVINE_RANGING.hasBoost(client, config));
 		when(client.getBoostedSkillLevel(Skill.RANGED)).thenReturn(110);
@@ -315,6 +317,75 @@ public class ReminderTest
 				assertEquals(elapsed == 500 - threshold, timers.remind(Effect.SATURATED_HEART, threshold));
 			}
 		}
+	}
+
+	@Test
+	public void overlappingCombatAndRangingUseOnlyTheirOwnStatsForPlanning() throws Exception
+	{
+		Client client = mock(Client.class);
+		MenaphiteRemedyRemindersConfig config = spy(new MenaphiteRemedyRemindersConfig() {});
+		MenaphiteRemedyRemindersPlugin plugin = createPlugin(client, mock(Notifier.class),
+			config, mock(ReminderOverhead.class));
+		Field field = plugin.getClass().getDeclaredField("preserveReminder");
+		field.setAccessible(true);
+		PreserveReminder planner = (PreserveReminder) field.get(plugin);
+		ItemContainer inventory = mock(ItemContainer.class);
+		when(inventory.contains(ItemID._4DOSESTATRENEWAL)).thenReturn(true);
+		when(client.getItemContainer(InventoryID.INV)).thenReturn(inventory);
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		when(client.getVarbitValue(Effect.DIVINE_SUPER_COMBAT.varbit)).thenReturn(50);
+		when(client.getVarbitValue(Effect.DIVINE_RANGING.varbit)).thenReturn(400);
+		for (Skill skill : new Skill[]{Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED})
+		{
+			when(client.getRealSkillLevel(skill)).thenReturn(99);
+			when(client.getBoostedSkillLevel(skill)).thenReturn(skill == Skill.RANGED ? 112 : 105);
+		}
+		plugin.startUp();
+		plugin.onGameTick(new GameTick());
+		verify(planner).tick(plugin, 382, false); // Ranging only.
+		when(client.getBoostedSkillLevel(Skill.DEFENCE)).thenReturn(116);
+		when(client.getTickCount()).thenReturn(1);
+		plugin.onGameTick(new GameTick());
+		verify(planner, times(2)).tick(plugin, 382, false);
+		doReturn(true).when(config).preserveDefence();
+		when(client.getTickCount()).thenReturn(2);
+		plugin.onGameTick(new GameTick());
+		verify(planner).tick(plugin, 32, false); // Defence now qualifies super combat.
+		plugin.shutDown();
+	}
+
+	@Test
+	public void superCombatSipRequiresAnEnabledStatInTheSipWindow() throws Exception
+	{
+		Client client = mock(Client.class);
+		Notifier notifier = mock(Notifier.class);
+		ReminderOverhead overhead = mock(ReminderOverhead.class);
+		MenaphiteRemedyRemindersConfig config = new MenaphiteRemedyRemindersConfig()
+		{
+			public boolean sendNotification() { return true; }
+			public boolean showInfobox() { return false; }
+		};
+		MenaphiteRemedyRemindersPlugin plugin = createPlugin(client, notifier, config, overhead);
+		ItemContainer inventory = mock(ItemContainer.class);
+		when(inventory.contains(ItemID._4DOSESTATRENEWAL)).thenReturn(true);
+		when(client.getItemContainer(InventoryID.INV)).thenReturn(inventory);
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		when(client.getVarbitValue(Effect.DIVINE_SUPER_COMBAT.varbit)).thenReturn(12);
+		when(client.getRealSkillLevel(Skill.DEFENCE)).thenReturn(99);
+		when(client.getBoostedSkillLevel(Skill.DEFENCE)).thenReturn(120);
+		when(client.getRealSkillLevel(Skill.ATTACK)).thenReturn(99);
+		when(client.getBoostedSkillLevel(Skill.ATTACK)).thenReturn(115);
+		plugin.startUp();
+		plugin.onGameTick(new GameTick());
+		verifyNoInteractions(notifier);
+		verify(overhead, never()).show();
+
+		when(client.getBoostedSkillLevel(Skill.ATTACK)).thenReturn(116);
+		when(client.getTickCount()).thenReturn(1);
+		plugin.onGameTick(new GameTick());
+		verify(notifier).notify(contains("Divine super combat"));
+		verify(overhead).show();
+		plugin.shutDown();
 	}
 
 	@Test

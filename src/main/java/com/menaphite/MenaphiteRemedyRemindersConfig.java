@@ -146,7 +146,7 @@ public interface MenaphiteRemedyRemindersConfig extends Config
 	@ConfigItem(keyName = "preserveCombat", name = "Combat boosts", description = "Prompt for regularly-decaying Attack, Strength, Ranged and Magic boosts", section = PRESERVE, position = 7)
 	default boolean preserveCombat() { return true; }
 
-	@ConfigItem(keyName = "preserveDefence", name = "Defence boosts", description = "Prompt to enable Preserve for a decaying Defence boost.", section = PRESERVE, position = 8)
+	@ConfigItem(keyName = "preserveDefence", name = "Defence boosts", description = "Count Defence boosts for both Preserve and Menaphite reminders.", section = PRESERVE, position = 8)
 	default boolean preserveDefence() { return false; }
 
 	@ConfigItem(keyName = "preserveNonCombat", name = "Skilling boosts", description = "Prompt when a regularly-decaying non-combat boost is detected", section = PRESERVE, position = 9)
